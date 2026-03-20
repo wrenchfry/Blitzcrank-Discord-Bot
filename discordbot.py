@@ -1,4 +1,5 @@
 from bs4 import BeautifulSoup
+import uuid
 from PIL import Image, ImageDraw, ImageFont
 import discord, cassiopeia as cass, datetime, asyncio, requests, roleidentification, random, json, traceback, os, time
 
@@ -65,7 +66,7 @@ async def rateLimiter():
     current = time.time()
     if not current - apiLastAccessed > 1:
         print("waiting 1s")
-        asyncio.sleep(1)
+        await asyncio.sleep(1)
         apiLastAccessed = current
 
 # RIOT API - get summoner profile
@@ -371,18 +372,23 @@ async def opSpectate(opGameId):
 # parses a queue ID to queue type name
 async def parseQueue(queue):
     for q in requests.get("https://static.developer.riotgames.com/docs/lol/queues.json").json():
-        if (queue == q["queueId"]):
-            queueType = q["description"]
-            return queueType.replace("games","").replace("5v5","")
+        if queue == q["queueId"]:
+            return q["description"].replace("games","").replace("5v5","")
+    return "Unknown Queue"
 
 # download an image from url and return file location
+
 def downloadImage(url):
-    fileName = str(random.randint(1000,2000)) + url.split("/")[-1]
-    f = open(fileName,"wb")
-    response = requests.get(url)
-    f.write(response.content)
-    f.close()
-    return fileName
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        fileName = str(uuid.uuid4()) + "_" + url.split("/")[-1]
+        with open(fileName, "wb") as f:
+            f.write(response.content)
+        return fileName
+    except Exception as e:
+        print(f"[BLITZCRANK] Failed to download {url}: {e}")
+        return None
 
 # converts roman numeral to integer
 def romanToInt(roman):
